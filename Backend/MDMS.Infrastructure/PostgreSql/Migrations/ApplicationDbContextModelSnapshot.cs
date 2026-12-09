@@ -192,6 +192,30 @@ namespace MDMS.Infrastructure.PostgreSql.Migrations
                     b.ToTable("BillDays");
                 });
 
+            modelBuilder.Entity("MDMS.Domain.Entities.BulkCommandRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CommandType")
+                        .IsRequired()
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("RequestedById")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RequestedById");
+
+                    b.ToTable("BulkCommandRequest");
+                });
+
             modelBuilder.Entity("MDMS.Domain.Entities.EnterpriseSettings", b =>
                 {
                     b.Property<int>("Id")
@@ -345,6 +369,39 @@ namespace MDMS.Infrastructure.PostgreSql.Migrations
                         {
                             t.HasCheckConstraint("CK_Meters_OwnerRole", "\"OwnerRole\" = 'Customer' AND \"OwnerRole\" IS NOT NULL");
                         });
+                });
+
+            modelBuilder.Entity("MDMS.Domain.Entities.MeterCommand", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BulkCommandRequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("MeterId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Result")
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MeterId");
+
+                    b.HasIndex("Status");
+
+                    b.HasIndex("BulkCommandRequestId", "MeterId")
+                        .IsUnique();
+
+                    b.ToTable("MeterCommand");
                 });
 
             modelBuilder.Entity("MDMS.Domain.Entities.MeterReading", b =>
@@ -899,6 +956,15 @@ namespace MDMS.Infrastructure.PostgreSql.Migrations
                     b.Navigation("Bill");
                 });
 
+            modelBuilder.Entity("MDMS.Domain.Entities.BulkCommandRequest", b =>
+                {
+                    b.HasOne("MDMS.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("RequestedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("MDMS.Domain.Entities.ImportJob", b =>
                 {
                     b.HasOne("MDMS.Domain.Entities.User", "ImportedByUser")
@@ -920,6 +986,25 @@ namespace MDMS.Infrastructure.PostgreSql.Migrations
                         .IsRequired();
 
                     b.Navigation("Owner");
+                });
+
+            modelBuilder.Entity("MDMS.Domain.Entities.MeterCommand", b =>
+                {
+                    b.HasOne("MDMS.Domain.Entities.BulkCommandRequest", "Request")
+                        .WithMany("Commands")
+                        .HasForeignKey("BulkCommandRequestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("MDMS.Domain.Entities.Meter", "Meter")
+                        .WithMany()
+                        .HasForeignKey("MeterId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Meter");
+
+                    b.Navigation("Request");
                 });
 
             modelBuilder.Entity("MDMS.Domain.Entities.MeterReading", b =>
@@ -1043,6 +1128,11 @@ namespace MDMS.Infrastructure.PostgreSql.Migrations
             modelBuilder.Entity("MDMS.Domain.Entities.Bill", b =>
                 {
                     b.Navigation("Days");
+                });
+
+            modelBuilder.Entity("MDMS.Domain.Entities.BulkCommandRequest", b =>
+                {
+                    b.Navigation("Commands");
                 });
 
             modelBuilder.Entity("MDMS.Domain.Entities.Meter", b =>

@@ -110,6 +110,12 @@ builder.Services.AddAuthentication(options =>
             if (!string.Equals(roleClaim, profile.Role, StringComparison.Ordinal))
             {
                 context.Fail("Role claim mismatch.");
+                return;
+            }
+            if (profile.Role == MdmsRoles.ZoneAdmin &&
+                (!int.TryParse(context.Principal?.FindFirstValue("zone_id"), out var zoneId) || zoneId != profile.ZoneId))
+            {
+                context.Fail("Zone assignment changed.");
             }
         }
     };
@@ -171,7 +177,15 @@ builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = 
     context.ProblemDetails.Extensions["traceId"] = Activity.Current?.Id ?? context.HttpContext.TraceIdentifier);
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 
+builder.Services.AddHostedService<MDMS.API.RequestHandling.CommandPublisher>();
 var app = builder.Build();
+
+if (builder.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
+{
+    using var migrationScope = app.Services.CreateScope();
+    var database = migrationScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+    await database.Database.MigrateAsync();
+}
 
 if (args.Contains("--seed"))
 {

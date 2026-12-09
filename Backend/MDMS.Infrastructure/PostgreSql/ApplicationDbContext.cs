@@ -33,6 +33,13 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     {
         base.OnModelCreating(model);
 
+        var requests = model.Entity<BulkCommandRequest>();
+        requests.HasOne<User>().WithMany().HasForeignKey(r => r.RequestedById).OnDelete(DeleteBehavior.Restrict);
+        var commands = model.Entity<MeterCommand>();
+        commands.HasIndex(c => new { c.BulkCommandRequestId, c.MeterId }).IsUnique();
+        commands.HasIndex(c => c.Status);
+        commands.HasOne(c => c.Meter).WithMany().HasForeignKey(c => c.MeterId).OnDelete(DeleteBehavior.Restrict);
+
         var zones = model.Entity<Zone>();
         zones.HasIndex(z => z.Name).IsUnique();
         // Reserve the low identifiers for the stable development links.

@@ -1,0 +1,58 @@
+x-database: &database
+  ConnectionStrings__DefaultConnection: "Host=db;Database=mdms;Username=mdms;Password=${MDMS_DB_PASSWORD:?set MDMS_DB_PASSWORD}"
+x-services: &services
+  <<: *database
+  RabbitMQ__Uri: "amqp://mdms:${MDMS_RABBIT_PASSWORD:?set MDMS_RABBIT_PASSWORD}@rabbit:5672/"
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: mdms
+      POSTGRES_DB: mdms
+      POSTGRES_PASSWORD: "${MDMS_DB_PASSWORD}"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mdms -d mdms"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  rabbit:
+    image: rabbitmq:4
+    environment:
+      RABBITMQ_DEFAULT_USER: mdms
+      RABBITMQ_DEFAULT_PASS: "${MDMS_RABBIT_PASSWORD}"
+    volumes:
+      - rabbitdata:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+  api:
+    build:
+      context: .
+      dockerfile: Backend/Dockerfile
+      target: api
+    environment:
+      <<: *services
+      Jwt__SigningKey: "${MDMS_JWT_KEY:?set MDMS_JWT_KEY}"
+      Database__MigrateOnStartup: "true"
+    ports:
+      - "127.0.0.1:5081:8080"
+    depends_on:
+      db: { condition: service_healthy }
+      rabbit: { condition: service_healthy }
+  worker:
+    build:
+      context: .
+      dockerfile: Backend/Dockerfile
+      target: worker
+    environment: *services
+    depends_on:
+      api: { condition: service_started }
+      rabbit: { condition: service_healthy }
+volumes:
+  pgdata:
+  rabbitdata:
